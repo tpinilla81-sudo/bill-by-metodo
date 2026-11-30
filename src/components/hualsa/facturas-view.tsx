@@ -175,7 +175,16 @@ export function FacturasView() {
   function startEditFull() {
     if (!invoiceData) return
     setLineasDraft(invoiceData.lineas.map(l => ({ ...l })))
-    setCliDraft({ ...invoiceData.cli })
+    // V29.99.28 — al abrir la edición, rellenar el CIF (y dir, cp, ciudad, prov)
+    // del REGISTRO ACTUAL del cliente (el clienteSnap de la factura puede estar
+    // desactualizado). Así el desplegable ya muestra el CIF correcto y el
+    // usuario solo lo edita si quiere cambiarlo a mano.
+    let cli = { ...invoiceData.cli }
+    const cliActual = clientes.find(c => c.id === invoiceData.cli.id)
+    if (cliActual) {
+      cli = { ...cli, cif: cliActual.cif || cli.cif, dir: cliActual.dir || cli.dir, cp: cliActual.cp || cli.cp, ciudad: cliActual.ciudad || cli.ciudad, prov: cliActual.prov || cli.prov, mail: cliActual.mail || cli.mail, tel: cliActual.tel || cli.tel }
+    }
+    setCliDraft(cli)
     setFechaDraft(invoiceData.fechaFact)
     setIvaDraft(invoiceData.iva)
     setModoDraft(invoiceData.modo)
