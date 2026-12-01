@@ -378,10 +378,11 @@ export function AgendaDiariaView() {
     setCatalogoAbierto(null)
     setCatalogoBusq('')
     setCatSel({ item, tipo, cargaNueva, cargaDestino, clienteDestino })
-    // V29.99.13 — admiteCantidad ahora también para descargas/cargas/movimientos
-    const txt = (item.nombre + ' ' + item.grupo).toLowerCase()
-    const admiteCantidad = admiteCantidadPalabra(txt)
-    setCatSelCantidad(admiteCantidad ? '1' : '')
+    // V29.99.29 — el campo de cantidad aparece SIEMPRE para todos los conceptos.
+    // Si no lleva cantidad (viajes, plus festivo...) el usuario lo deja en 0 o 1
+    // y se usa el precio fijo; si lleva (palets, bobinas, horas...) lo pone y se
+    // calcula cantidad × precio automáticamente.
+    setCatSelCantidad('1')
     setCatSelNota('')
   }
 
@@ -390,17 +391,18 @@ export function AgendaDiariaView() {
     if (!catSel) return
     const { item, tipo, cargaNueva, cargaDestino, clienteDestino } = catSel
     const txt = (item.nombre + ' ' + item.grupo).toLowerCase()
-    const admiteCantidad = admiteCantidadPalabra(txt)
 
     let cantidad = 0
     let unidad = ''
     let importe = item.precio
     let nota = catSelNota.trim()
 
-    if (admiteCantidad) {
-      const n = parseNumEs(catSelCantidad)
-      if (n <= 0) { setMsg('⚠ Cantidad no válida — no se ha añadido nada'); return }
+    // V29.99.29 — siempre se procesa la cantidad. Si es > 0 se calcula
+    // importe = cantidad × precio. Si es 0, se usa el precio fijo.
+    const n = parseNumEs(catSelCantidad)
+    if (n > 0) {
       cantidad = n
+      // Inferir unidad del nombre/grupo (palets→p, bobinas→b, rollos→rollos...)
       if (/palet/.test(txt)) unidad = 'p'
       else if (/bobina/.test(txt)) unidad = 'b'
       else if (/rollo/.test(txt)) unidad = 'rollos'
@@ -1370,9 +1372,10 @@ export function AgendaDiariaView() {
           </DialogHeader>
           {catSel && (() => {
             const txt = (catSel.item.nombre + ' ' + catSel.item.grupo).toLowerCase()
-            const admiteCantidad = admiteCantidadPalabra(txt)
             const cantNum = parseNumEs(catSelCantidad)
-            const importeCalc = admiteCantidad && cantNum > 0
+            // V29.99.29 — el importe siempre se calcula: si hay cantidad, cant×precio;
+            // si no, precio fijo.
+            const importeCalc = cantNum > 0
               ? Math.round(cantNum * catSel.item.precio * 100) / 100
               : catSel.item.precio
             return (
@@ -1390,7 +1393,8 @@ export function AgendaDiariaView() {
                   {catSel.tipo === 'facturacion' && catSel.item.cliente && !catSel.clienteDestino ? ` · cliente: ${catSel.item.cliente}` : ''}
                 </div>
 
-                {admiteCantidad && (
+                {/* V29.99.29 — cantidad SIEMPRE visible para todos los conceptos */}
+                {(
                   <div>
                     <label className="text-xs font-bold text-[#8a7a55] uppercase tracking-wide">Cantidad</label>
                     {/* V29.99.17 — input libre para escribir cualquier cantidad
@@ -1451,7 +1455,7 @@ export function AgendaDiariaView() {
 
                 <div className="flex justify-end gap-2 pt-1">
                   <Button variant="outline" onClick={() => setCatSel(null)} disabled={guardandoCat}>Cancelar</Button>
-                  <Button onClick={confirmarDesdeCatalogo} disabled={guardandoCat || (admiteCantidad && parseNumEs(catSelCantidad) <= 0)} className="bg-[#7a1f2b] hover:bg-[#5f1620] text-white">
+                  <Button onClick={confirmarDesdeCatalogo} disabled={guardandoCat} className="bg-[#7a1f2b] hover:bg-[#5f1620] text-white">
                     {guardandoCat ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                     {guardandoCat ? 'Guardando…' : 'Añadir a la agenda'}
                   </Button>
